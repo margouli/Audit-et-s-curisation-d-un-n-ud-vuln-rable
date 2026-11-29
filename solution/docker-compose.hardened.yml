@@ -1,0 +1,111 @@
+services:
+  geth:
+    image: ethereum/client-go:v1.14.12
+    container_name: eth-geth
+    # [FIX F5] Redémarrage automatique en cas de crash + rotation des logs
+    restart: unless-stopped
+    # [FIX F4] Suppression de privileged: true + blocage de l'élévation de privilèges
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command:
+      - --datadir=/data
+      - --networkid=32382
+      - --http
+      - --http.addr=0.0.0.0
+      - --http.port=8545
+      # [FIX F2] Uniquement les namespaces publics nécessaires (suppression de admin,debug et corsdomain=*)
+      - --http.api=eth,net,web3
+      - --http.vhosts=localhost,geth
+      - --authrpc.addr=0.0.0.0
+      - --authrpc.port=8551
+      - --authrpc.vhosts=localhost,geth
+      - --authrpc.jwtsecret=/secrets/jwt.hex
+      - --nodiscover
+      - --syncmode=full
+    ports:
+      # [FIX F1] Écoute JSON-RPC restreinte au localhost uniquement
+      # [FIX F3] Port 8551 (Engine API) retiré des ports hôtes : accessible uniquement sur eth-net
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - ./data/geth:/data
+      # [FIX F3] Montage du secret JWT en lecture seule (:ro) après régénération aléatoire (chmod 600)
+      - ./secrets/jwt.hex:/secrets/jwt.hex:ro
+    networks:
+      - eth-net
+
+  lighthouse-bn:
+    image: sigp/lighthouse:v6.0.1
+    container_name: eth-lighthouse-bn
+    # [FIX F5] Résilience + rotation des logs
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - geth
+    command:
+      - lighthouse
+      - bn
+      - --testnet-dir=/config
+      - --datadir=/data
+      - --execution-endpoint=http://geth:8551
+      - --execution-jwt=/secrets/jwt.hex
+      - --http
+      - --http-address=0.0.0.0
+      - --http-port=5052
+      - --enr-address=127.0.0.1
+      - --disable-peer-scoring
+      - --allow-insecure-genesis-sync
+      - --subscribe-all-subnets
+    ports:
+      # [FIX F4] Beacon API restreinte au localhost uniquement
+      - "127.0.0.1:5052:5052"
+    volumes:
+      - ./data/lighthouse-bn:/data
+      - ./generated/metadata:/config:ro
+      # [FIX F3] Secret JWT monté en lecture seule (:ro)
+      - ./secrets/jwt.hex:/secrets/jwt.hex:ro
+    networks:
+      - eth-net
+
+  lighthouse-vc:
+    image: sigp/lighthouse:v6.0.1
+    container_name: eth-lighthouse-vc
+    # [FIX F5] Résilience + rotation des logs
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - lighthouse-bn
+    command:
+      - lighthouse
+      - vc
+      - --testnet-dir=/config
+      - --validators-dir=/validators/keys
+      - --secrets-dir=/validators/secrets
+      - --beacon-nodes=http://lighthouse-bn:5052
+      - --init-slashing-protection
+      - --suggested-fee-recipient=0x123463a4B065722E99115D6c222f267d9cABb524
+    volumes:
+      - ./generated/validator_keys:/validators
+      - ./generated/metadata:/config:ro
+    networks:
+      - eth-net
+
+networks:
+  eth-net:
+    driver: bridge

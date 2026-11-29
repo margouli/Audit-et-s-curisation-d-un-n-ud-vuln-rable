@@ -1,0 +1,4 @@
+data/
+generated/
+secrets/jwt.hex
+*.log
