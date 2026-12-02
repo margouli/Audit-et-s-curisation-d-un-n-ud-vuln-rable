@@ -18,6 +18,8 @@ chmod +x ./scripts/*.sh
 docker compose up -d
 ```
 
+> **Note (enchaînement S4.2 → S4.4) :** `./scripts/init-lab.sh` supprime automatiquement d'éventuels anciens conteneurs S4.2 (`eth-geth`, `eth-lighthouse-bn`, `eth-lighthouse-vc`) pour éviter tout conflit de nom Docker au démarrage.
+
 Patientez ~15 secondes puis vérifiez que les 3 conteneurs tournent :
 
 ```bash

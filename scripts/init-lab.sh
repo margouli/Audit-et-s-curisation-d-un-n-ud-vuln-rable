@@ -2,6 +2,8 @@
 set -euo pipefail
 
 echo "[1/5] Nettoyage et création des répertoires de travail..."
+# Supprime d'éventuels anciens conteneurs S4.2 ou d'une précédente exécution (évite tout conflit de nom)
+docker rm -f eth-geth eth-lighthouse-bn eth-lighthouse-vc >/dev/null 2>&1 || true
 docker run --rm -v "$(pwd):/work" alpine:3.20 sh -c "rm -rf /work/data /work/secrets /work/generated"
 mkdir -p ./data/geth ./data/lighthouse-bn ./data/lighthouse-vc ./secrets ./generated
 
